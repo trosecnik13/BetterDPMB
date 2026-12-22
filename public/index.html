@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BetterDPMB – Živá mapa MHD Brno &amp; Modely šalin</title>
+
+  <!-- MapLibre GL JS -->
+  <link
+    href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css"
+    rel="stylesheet"
+  />
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+
+  <!-- @turf/turf for geometry & snapping -->
+  <script src="https://unpkg.com/@turf/turf@6.5.0/turf.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+    rel="stylesheet"
+  />
+
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="map"></div>
+
+  <!-- Top-Left Vibrant HUD Control Panel -->
+  <aside class="hud-panel" aria-label="Ovládací panel">
+    <header class="hud-header">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🚋</div>
+        <div>
+          <h1>BetterDPMB</h1>
+          <p class="subtitle">Živá mapa MHD Brno • Modely &amp; Statistiky</p>
+        </div>
+      </div>
+      <button id="toggle-hud-btn" class="icon-btn" title="Sbalit / rozbalit panel" aria-label="Sbalit panel">
+        ▾
+      </button>
+    </header>
+
+    <div id="hud-body" class="hud-body">
+      <div class="search-box">
+        <svg class="search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8" />
+          <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Hledat linku, ev. č., typ vozu nebo cíl..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <button id="clear-search-btn" class="clear-btn hidden" title="Vymazat hledání" aria-label="Vymazat">×</button>
+      </div>
+
+      <div class="filter-group" role="group" aria-label="Filtr typu dopravy">
+        <button class="filter-pill active" data-filter="all">
+          <span class="dot dot-all"></span>
+          <span>Vše</span>
+          <span class="count" id="count-all">0</span>
+        </button>
+        <button class="filter-pill" data-filter="tram">
+          <span class="dot dot-tram"></span>
+          <span>Šaliny</span>
+          <span class="count" id="count-tram">0</span>
+        </button>
+        <button class="filter-pill" data-filter="trolleybus">
+          <span class="dot dot-trolleybus"></span>
+          <span>Trolejbusy</span>
+          <span class="count" id="count-trolleybus">0</span>
+        </button>
+        <button class="filter-pill" data-filter="bus">
+          <span class="dot dot-bus"></span>
+          <span>Autobusy</span>
+          <span class="count" id="count-bus">0</span>
+        </button>
+        <button class="filter-pill" data-filter="train">
+          <span class="dot dot-train"></span>
+          <span>Vlaky</span>
+          <span class="count" id="count-train">0</span>
+        </button>
+      </div>
+
+      <!-- Basemap Switcher -->
+      <div class="basemap-section">
+        <span class="section-label">Podklad mapy</span>
+        <div class="basemap-pills" role="group" aria-label="Výběr podkladu mapy">
+          <button class="basemap-btn active" data-basemap="voyager" title="Barevná mapa Carto Voyager">Barevná</button>
+          <button class="basemap-btn" data-basemap="osm" title="Klasická OpenStreetMap">OSM</button>
+          <button class="basemap-btn" data-basemap="positron" title="Světlá mapa">Světlá</button>
+          <button class="basemap-btn" data-basemap="satellite" title="Satelitní snímky">Satelitní</button>
+          <button class="basemap-btn" data-basemap="dark" title="Tmavý režim">Tmavá</button>
+        </div>
+      </div>
+
+      <!-- Visual Theme Switcher (4 Completely Distinct Styles) -->
+      <div class="basemap-section">
+        <span class="section-label">Vzhled &amp; Styl UI</span>
+        <div class="theme-pills" role="group" aria-label="Výběr vizuálního stylu">
+          <button class="theme-btn active" data-theme-btn="dpmb" title="Klasický plovoucí DPMB vzhled">🎨 Klasický</button>
+          <button class="theme-btn" data-theme-btn="dispatch" title="Širokoúhlý horní dispečerský SCADA terminál">🖥️ SCADA</button>
+          <button class="theme-btn" data-theme-btn="retro" title="Neo-brutalistický plakátový styl se spodním dokem">📰 Brutal</button>
+          <button class="theme-btn" data-theme-btn="emerald" title="Minimalistický plovoucí akrylový styl (pravý dok + spodní karta)">🍏 Minimal</button>
+        </div>
+      </div>
+
+      <div class="toggles-row">
+        <label class="toggle-chip" title="Zobrazit přesné fyzické koleje tramvají v Brně">
+          <input type="checkbox" id="rails-toggle" checked />
+          <span>Koleje šalin</span>
+        </label>
+        <label class="toggle-chip" title="Zobrazit zastávky se statistikou zpoždění">
+          <input type="checkbox" id="stops-toggle" checked />
+          <span>Zastávky</span>
+        </label>
+        <label class="toggle-chip" title="Přichycení všech vozidel na trasy">
+          <input type="checkbox" id="snap-toggle" checked />
+          <span>Snap</span>
+        </label>
+        <label class="toggle-chip" title="Heatmapa zpoždění vozidel po Brně">
+          <input type="checkbox" id="heatmap-toggle" />
+          <span>🔥 Heatmap</span>
+        </label>
+        <label class="toggle-chip" title="Zobrazit body mimořádných událostí a výluk na mapě">
+          <input type="checkbox" id="disruptions-toggle" checked />
+          <span>⚠️ Výluky</span>
+        </label>
+      </div>
+
+      <div class="hud-cta-grid">
+        <button id="open-stats-btn" class="stats-cta-btn">
+          <span>📊 Zastávky (DB)</span>
+        </button>
+        <button id="open-analytics-btn" class="analytics-cta-btn">
+          <span>📈 Grafy &amp; Analytika</span>
+        </button>
+        <button id="open-disruptions-btn" class="disruptions-cta-btn">
+          <span>⚠️ Mimořádné události &amp; Výluky</span>
+          <span id="disruptions-count-badge" class="disruptions-count-badge">0</span>
+        </button>
+        <button id="open-ai-btn" class="ai-cta-btn">
+          <span>✨ AI Dispečer</span>
+          <span class="ai-model-pill">Gemini 4</span>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Corner Status Pill -->
+  <div class="status-pill" aria-live="polite">
+    <div class="status-connection">
+      <span id="conn-dot" class="conn-dot connecting"></span>
+      <span id="conn-text">Připojování…</span>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-metric">
+      <span class="metric-label">Vozidel</span>
+      <span id="status-vehicles" class="metric-value">0</span>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-metric">
+      <span class="metric-label">KORDIS API</span>
+      <span id="status-updated" class="metric-value">--:--:--</span>
+    </div>
+    <div class="status-divider"></div>
+    <div class="status-metric">
+      <span class="metric-label">Animace</span>
+      <span id="status-fps" class="metric-value">-- FPS</span>
+    </div>
+  </div>
+
+  <!-- Screenshot-Matched Vehicle Detail Card -->
+  <section id="vehicle-detail" class="detail-card hidden" aria-label="Detail vozidla">
+    <div class="detail-top-bar">
+      <div class="detail-title-group">
+        <div id="detail-line-badge" class="line-rect-badge">1</div>
+        <h2 id="detail-headsign" class="detail-headsign">Řečkovice</h2>
+      </div>
+      <button id="close-detail-btn" class="detail-close-x" title="Zavřít detail" aria-label="Zavřít">×</button>
+    </div>
+
+    <div class="detail-body">
+      <div class="detail-row-meta">
+        <span class="meta-chip" title="Evidenční číslo vozu / soupravy">
+          <span class="meta-ico">#</span>
+          <strong id="detail-ev-num" class="mono">1072 + 1541</strong>
+        </span>
+        <span class="meta-chip" title="Kurz / číslo vlaku">
+          <span class="meta-ico">⇄</span>
+          <span id="detail-course" class="mono">00111</span>
+        </span>
+        <span class="meta-chip delay-chip" title="Aktuální odchylka od jízdního řádu">
+          <span class="meta-ico">🕒</span>
+          <strong id="detail-delay-text">+0 min</strong>
+        </span>
+      </div>
+
+      <button id="detail-stop-btn" class="detail-info-row clickable" title="Kliknutím zobrazíte statistiku zpoždění této zastávky">
+        <span class="row-icon">📍</span>
+        <span id="detail-stop-name" class="row-text">Malinovského náměstí</span>
+        <span class="row-pill">Statistiky ↗</span>
+      </button>
+
+      <div class="detail-info-row">
+        <span class="row-icon">🚋</span>
+        <span id="detail-model-name" class="row-text model-strong">Pragoimex VarioLF2R.E + VarioLFR.E</span>
+      </div>
+
+      <div class="detail-info-row">
+        <span class="row-icon">👥</span>
+        <span class="row-text">Obsaditelnost: <strong id="detail-capacity" class="mono">265 osob</strong></span>
+      </div>
+
+      <div class="detail-operator-row">
+        <div class="detail-info-row compact">
+          <span class="row-icon">🏢</span>
+          <span id="detail-operator" class="row-text">DPMB</span>
+        </div>
+        <div class="feature-icons">
+          <span id="detail-lowfloor-ico" class="feat-ico" title="Nízkopodlažní vůz">♿</span>
+          <span id="detail-cardpay-ico" class="feat-ico" title="Platba bezkontaktní kartou ve voze">💳</span>
+          <span id="detail-bike-ico" class="feat-ico" title="Přeprava jízdních kol (trips.txt)">🚲</span>
+        </div>
+      </div>
+
+      <!-- Live GTFS Trip Progress -->
+      <div id="detail-progress-box" class="trip-progress-box hidden">
+        <div class="trip-progress-meta">
+          <span id="detail-progress-stops" class="mono">Zastávka —</span>
+          <span id="detail-zone-badge" class="zone-mini-pill hidden">Pásmo 100</span>
+        </div>
+        <div class="trip-progress-track">
+          <div id="detail-progress-fill" class="trip-progress-fill" style="width:0%"></div>
+        </div>
+        <div class="trip-progress-ends">
+          <span id="detail-origin-name">Výchozí</span>
+          <strong id="detail-progress-pct" class="mono">0 %</strong>
+          <span id="detail-dest-name">Cílová</span>
+        </div>
+      </div>
+
+      <!-- Disruption alert if line has active emergency / closure -->
+      <div id="detail-disruption-banner" class="detail-disruption-banner hidden"></div>
+
+      <!-- Official DPMB Fleet Photo(s) -->
+      <div class="vehicle-model-stage">
+        <div id="vehicle-photo-container" class="vehicle-photo-container"></div>
+        <div class="model-caption">
+          <span id="detail-short-model" class="model-tag">VarioLF2+LF</span>
+          <span id="detail-rail-lock" class="rail-lock-tag">🔒 Zamčeno na kolejích</span>
+        </div>
+      </div>
+
+      <!-- Expandable Info o vozu (Live Telemetry & Specs) -->
+      <div id="extra-telemetry-panel" class="extra-telemetry hidden">
+        <div class="telemetry-grid">
+          <div class="telemetry-item">
+            <span class="telemetry-label">Rychlost</span>
+            <span id="detail-speed" class="telemetry-value mono">0.0 km/h</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Azimut</span>
+            <span id="detail-bearing" class="telemetry-value mono">0°</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Stáří paketu</span>
+            <span id="detail-age" class="telemetry-value mono">0 s</span>
+          </div>
+          <div class="telemetry-item">
+            <span class="telemetry-label">Délka / Kapacita</span>
+            <span id="detail-specs" class="telemetry-value mono">—</span>
+          </div>
+          <div class="telemetry-item span-2">
+            <span class="telemetry-label">GPS souřadnice</span>
+            <span id="detail-coords" class="telemetry-value mono">49.19510, 16.60680</span>
+          </div>
+          <div class="telemetry-item span-2">
+            <span class="telemetry-label">Přichycení na trať / koleje</span>
+            <span id="detail-snap" class="telemetry-value">—</span>
+          </div>
+        </div>
+        <button id="follow-vehicle-btn" class="follow-wide-btn">📍 Sledovat vůz kamerou</button>
+      </div>
+    </div>
+
+    <!-- Bottom Green Action Buttons matching Screenshot -->
+    <div class="detail-footer-actions">
+      <button id="btn-open-timetable" class="green-action-btn">
+        <span>🕒</span>
+        <span>Jízdní řád</span>
+      </button>
+      <button id="btn-toggle-info" class="green-action-btn">
+        <span>ⓘ</span>
+        <span>Info o vozu</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Right Side Drawer: Timetable (Jízdní řád) & Stop Delay Statistics -->
+  <aside id="side-drawer" class="side-drawer hidden" aria-label="Jízdní řád a statistiky">
+    <header class="drawer-header">
+      <div class="drawer-title-wrap">
+        <span id="drawer-badge" class="drawer-badge">1</span>
+        <div>
+          <h2 id="drawer-title">Jízdní řád spoje</h2>
+          <p id="drawer-subtitle" class="drawer-subtitle">Linka 1 → Řečkovice</p>
+        </div>
+      </div>
+      <button id="close-drawer-btn" class="detail-close-x" title="Zavřít" aria-label="Zavřít">×</button>
+    </header>
+
+    <div class="drawer-tabs drawer-tabs-5">
+      <button id="tab-timetable" class="drawer-tab active">🕒 Řád</button>
+      <button id="tab-disruptions" class="drawer-tab">⚠️ Výluky</button>
+      <button id="tab-stop-stats" class="drawer-tab">📊 Zastávky</button>
+      <button id="tab-analytics" class="drawer-tab">📈 Grafy</button>
+      <button id="tab-ai" class="drawer-tab">✨ AI</button>
+    </div>
+
+    <!-- Tab 1: Trip Timetable -->
+    <div id="drawer-timetable-pane" class="drawer-pane">
+      <div class="jrbrno-banner">
+        <span>Oficiální jízdní řád linky na portálu KORDIS / DPMB:</span>
+        <a id="jrbrno-link" href="https://jrbrno.cz/" target="_blank" rel="noopener noreferrer" class="jrbrno-btn">
+          jrbrno.cz ↗
+        </a>
+      </div>
+      <div id="timetable-list" class="timetable-list">
+        <p class="empty-hint">Klikněte na vůz a zvolte „Jízdní řád“.</p>
+      </div>
+    </div>
+
+    <!-- Tab 2: Live Disruptions & Planned Closures (dpmb.cz) -->
+    <div id="drawer-disruptions-pane" class="drawer-pane hidden">
+      <div class="disruptions-toolbar">
+        <div class="disruptions-summary" id="disruptions-summary">Načítám mimořádné události…</div>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <button id="toggle-planned-btn" class="planned-toggle-btn" title="Přidat nebo skrýt plánované výluky a uzavírky z dpmb.cz">
+            📅 + Plánované výluky
+          </button>
+          <button id="toggle-past-btn" class="planned-toggle-btn past-toggle-btn" title="Zobrazit již ukončené mimořádné události z archivu">
+            📜 Archiv (0)
+          </button>
+          <button id="refresh-disruptions-btn" class="mini-refresh-btn" title="Znovu načíst zmeny z dpmb.cz">↻ Obnovit</button>
+        </div>
+      </div>
+      <div id="disruptions-list" class="disruptions-list"></div>
+    </div>
+
+    <!-- Tab 2: Stop Delay Statistics (SQLite DB) -->
+    <div id="drawer-stats-pane" class="drawer-pane hidden">
+      <div class="stats-search-row">
+        <input
+          id="stats-stop-search"
+          type="text"
+          placeholder="Filtrovat zastávku nebo linku (např. Česká)..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div id="selected-stop-stats" class="selected-stop-stats hidden"></div>
+
+      <div class="stats-list-header">
+        <span>Uložené zastávky v SQLite databázi</span>
+        <div style="display:flex;align-items:center;gap:5px;">
+          <button id="reset-stop-stats-btn" class="mini-refresh-btn danger-btn" title="Promazat naměřené odjezdy a vynulovat průměrné zpoždění">🗑️ Promazat</button>
+          <button id="refresh-stats-btn" class="mini-refresh-btn" title="Obnovit statistiky z DB">↻ Obnovit</button>
+        </div>
+      </div>
+      <div id="stops-stats-list" class="stops-stats-list"></div>
+    </div>
+
+    <!-- Tab 4: Live Analytics & Charts -->
+    <div id="drawer-analytics-pane" class="drawer-pane hidden">
+      <div class="stats-list-header">
+        <span>Živá analytika provozu &amp; vozového parku</span>
+        <button id="refresh-analytics-btn" class="mini-refresh-btn" title="Obnovit grafy">↻ Obnovit</button>
+      </div>
+      <div id="analytics-content" class="analytics-content">
+        <p class="empty-hint">Načítám grafy a analytiku provozu…</p>
+      </div>
+    </div>
+
+    <!-- Tab 5: Gemini AI Dispečer -->
+    <div id="drawer-ai-pane" class="drawer-pane ai-pane hidden">
+      <div class="stats-list-header">
+        <span>✨ AI Dispečer • Gemini 4 Hydrogen</span>
+        <button id="ai-reset-btn" class="mini-refresh-btn" title="Začít novou konverzaci">↺ Nový chat</button>
+      </div>
+
+      <div id="ai-key-warning" class="ai-key-warning hidden">
+        <strong>Chybí <code>GEMINI_API_KEY</code></strong> — nastavte proměnnou prostředí <code>GEMINI_API_KEY</code> před spuštěním serveru.
+      </div>
+
+      <div class="ai-prompts-row" aria-label="Rychlé dotazy">
+        <button type="button" class="ai-prompt-chip" data-prompt="Shrň aktuální situaci a provoz MHD v Brně.">🚦 Situace v Brně</button>
+        <button type="button" class="ai-prompt-chip" data-prompt="Které linky a vozy mají právě teď největší zpoždění?">⏱️ Největší zpoždění</button>
+        <button type="button" class="ai-prompt-chip" data-prompt="Jaké jsou aktuální mimořádné události a výluky?">⚠️ Výluky</button>
+        <button type="button" class="ai-prompt-chip" data-prompt="Které zastávky mají dlouhodobě nejhorší zpoždění podle statistik?">📊 Nejhorší zastávky</button>
+      </div>
+
+      <div id="ai-messages" class="ai-messages">
+        <div class="ai-msg ai-msg-assistant">
+          <div class="ai-msg-bubble">
+            Ahoj! Jsem <strong>AI Dispečer BetterDPMB</strong>. Mám živý přístup k poloze všech vozů, zpožděním, výlukám z dpmb.cz i statistikám zastávek. Na co se chceš zeptat?
+          </div>
+        </div>
+      </div>
+
+      <form id="ai-form" class="ai-form">
+        <input
+          id="ai-input"
+          type="text"
+          placeholder="Zeptejte se na linku, vůz, zpoždění nebo výluku..."
+          autocomplete="off"
+        />
+        <button id="ai-send-btn" type="submit" class="ai-send-btn">Odeslat</button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Initial loading toast -->
+  <div id="loading-toast" class="loading-toast">
+    <span class="spinner"></span>
+    <span id="loading-toast-text">Načítám koleje, zastávky a data KORDIS JMK…</span>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
