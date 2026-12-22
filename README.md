@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🚋 BetterDPMB
+# 🚋 BetterDPMB (je to AI slop)
 
 **Živá mapa brněnské MHD (DPMB & IDS JMK) v reálném čase s 60 FPS animací, přichycením šalin na skutečné OSM koleje, modely vozidel, výlukami a historickými statistikami zpoždění.**
 
