@@ -41,10 +41,6 @@ module.exports = {
   FLEET_IMG_DIR,
   PORT: Number.parseInt(process.env.PORT || '3000', 10) || 3000,
   ADMIN_TOKEN: (process.env.ADMIN_TOKEN || '').trim(),
-  GEMINI_MODEL: (process.env.GEMINI_MODEL || 'gemini-4-hydrogen').trim(),
-  AI_RATE_LIMIT_MAX: Number.parseInt(process.env.AI_RATE_LIMIT_MAX || '20', 10) || 20,
-  AI_RATE_LIMIT_WINDOW_MS: 10 * 60 * 1000,
-  AI_MAX_MESSAGE_LEN: 1000,
   SQLITE_RETENTION_DAYS: Number.parseInt(process.env.SQLITE_RETENTION_DAYS || '30', 10) || 30,
 
   GTFS_STATIC_URL: 'https://kordis-jmk.cz/gtfs/gtfs.zip',

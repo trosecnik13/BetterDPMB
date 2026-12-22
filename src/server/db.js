@@ -11,7 +11,6 @@ let stmtGetAllModeStopStats = null;
 let stmtGetRecentStopSamples = null;
 let stmtGetSamplesCount = null;
 let stmtGetTramLineAgg = null;
-let stmtGetAiStopStats = null;
 let stmtDeleteAllSamples = null;
 let stmtDeleteAllStats = null;
 let stmtDeleteStopSamples = null;
@@ -123,12 +122,6 @@ function initDatabase(dbPath = SQLITE_DB_PATH) {
     WHERE vehicle_type = 'tram'
     GROUP BY line_name
   `);
-  stmtGetAiStopStats = db.prepare(`
-    SELECT stop_name, line_name, vehicle_type, sample_count, avg_delay_sec, max_delay_sec
-    FROM stop_line_stats
-    WHERE sample_count >= 1
-    ORDER BY avg_delay_sec DESC
-  `);
 
   stmtDeleteAllSamples = db.prepare('DELETE FROM stop_delay_samples');
   stmtDeleteAllStats = db.prepare('DELETE FROM stop_line_stats');
@@ -221,11 +214,6 @@ function getTramLineAggregates() {
   return stmtGetTramLineAgg.all();
 }
 
-function getAiStopStatsRows() {
-  if (!db) return [];
-  return stmtGetAiStopStats.all();
-}
-
 function clearAllStats() {
   if (!db) throw new Error('Database not ready');
   const r1 = stmtDeleteAllSamples.run();
@@ -273,7 +261,6 @@ module.exports = {
   getRecentStopSamples,
   getSamplesCount,
   getTramLineAggregates,
-  getAiStopStatsRows,
   clearAllStats,
   clearStopStats,
   closeDatabase

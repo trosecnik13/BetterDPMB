@@ -1,5 +1,5 @@
 const express = require('express');
-const { PUBLIC_DIR, ADMIN_TOKEN, GEMINI_MODEL } = require('./config');
+const { PUBLIC_DIR, ADMIN_TOKEN } = require('./config');
 const {
   isReady: isDbReady,
   getAllStopStats,
@@ -28,7 +28,6 @@ const {
 } = require('./realtime');
 const { getDisruptionsState } = require('./disruptions');
 const { buildTripTimetable, buildStopDetail } = require('./stopQueries');
-const { handleAiChat } = require('./ai');
 
 function checkAdminAccess(req, res) {
   if (!ADMIN_TOKEN) return true;
@@ -414,15 +413,6 @@ function registerRoutes(app) {
     res.setHeader('Cache-Control', 'no-store');
     res.json(getDisruptionsState());
   });
-
-  app.get('/api/ai/status', (req, res) => {
-    res.json({
-      configured: Boolean((process.env.GEMINI_API_KEY || '').trim()),
-      model: GEMINI_MODEL
-    });
-  });
-
-  app.post('/api/ai/chat', handleAiChat);
 
   app.get('/api/stream', (req, res) => {
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');

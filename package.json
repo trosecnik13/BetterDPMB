@@ -7,7 +7,6 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "@google/genai": "^3.6.1",
     "adm-zip": "^0.5.16",
     "csv-parse": "^5.6.0",
     "express": "^4.21.1",

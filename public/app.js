@@ -101,7 +101,6 @@ const hudPanel = document.querySelector('.hud-panel');
 const openStatsBtn = document.getElementById('open-stats-btn');
 const openAnalyticsBtn = document.getElementById('open-analytics-btn');
 const openDisruptionsBtn = document.getElementById('open-disruptions-btn');
-const openAiBtn = document.getElementById('open-ai-btn');
 const disruptionsCountBadge = document.getElementById('disruptions-count-badge');
 
 const countEls = {
@@ -160,18 +159,10 @@ const tabTimetable = document.getElementById('tab-timetable');
 const tabDisruptions = document.getElementById('tab-disruptions');
 const tabStopStats = document.getElementById('tab-stop-stats');
 const tabAnalytics = document.getElementById('tab-analytics');
-const tabAi = document.getElementById('tab-ai');
 const drawerTimetablePane = document.getElementById('drawer-timetable-pane');
 const drawerDisruptionsPane = document.getElementById('drawer-disruptions-pane');
 const drawerStatsPane = document.getElementById('drawer-stats-pane');
 const drawerAnalyticsPane = document.getElementById('drawer-analytics-pane');
-const drawerAiPane = document.getElementById('drawer-ai-pane');
-const aiKeyWarning = document.getElementById('ai-key-warning');
-const aiMessagesEl = document.getElementById('ai-messages');
-const aiForm = document.getElementById('ai-form');
-const aiInput = document.getElementById('ai-input');
-const aiSendBtn = document.getElementById('ai-send-btn');
-const aiResetBtn = document.getElementById('ai-reset-btn');
 const disruptionsSummaryEl = document.getElementById('disruptions-summary');
 const togglePlannedBtn = document.getElementById('toggle-planned-btn');
 const togglePastBtn = document.getElementById('toggle-past-btn');
@@ -1177,12 +1168,10 @@ function switchDrawerTab(tab) {
   tabDisruptions.classList.toggle('active', tab === 'disruptions');
   tabStopStats.classList.toggle('active', tab === 'stats');
   tabAnalytics.classList.toggle('active', tab === 'analytics');
-  tabAi.classList.toggle('active', tab === 'ai');
   drawerTimetablePane.classList.toggle('hidden', tab !== 'timetable');
   drawerDisruptionsPane.classList.toggle('hidden', tab !== 'disruptions');
   drawerStatsPane.classList.toggle('hidden', tab !== 'stats');
   drawerAnalyticsPane.classList.toggle('hidden', tab !== 'analytics');
-  drawerAiPane.classList.toggle('hidden', tab !== 'ai');
 }
 
 function getVisibleDisruptions() {
@@ -2510,7 +2499,6 @@ followVehicleBtn.addEventListener('click', () => {
 openStatsBtn.addEventListener('click', () => openStopStatsDrawer());
 openAnalyticsBtn.addEventListener('click', () => openAnalyticsDrawer());
 openDisruptionsBtn.addEventListener('click', () => openDisruptionsDrawer());
-openAiBtn.addEventListener('click', () => openAiDrawer());
 closeDrawerBtn.addEventListener('click', () => sideDrawer.classList.add('hidden'));
 
 tabTimetable.addEventListener('click', () => {
@@ -2523,135 +2511,6 @@ tabTimetable.addEventListener('click', () => {
 tabDisruptions.addEventListener('click', () => openDisruptionsDrawer());
 tabStopStats.addEventListener('click', () => openStopStatsDrawer());
 tabAnalytics.addEventListener('click', () => openAnalyticsDrawer());
-tabAi.addEventListener('click', () => openAiDrawer());
-
-/* -------------------------------------------------------------------------- */
-/*  Gemini AI Dispečer Chat                                                   */
-/* -------------------------------------------------------------------------- */
-
-let aiInteractionId = null;
-let aiBusy = false;
-
-function formatAiText(raw) {
-  const escaped = String(raw || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  return escaped
-    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/`([^`]+)`/g, '<code>$1</code>')
-    .replace(/^\s*[-*]\s+(.+)$/gm, '<li>$1</li>')
-    .replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>')
-    .replace(/<\/ul>\s*<ul>/g, '')
-    .replace(/\n{2,}/g, '<br><br>')
-    .replace(/\n/g, '<br>');
-}
-
-function appendAiMessage(role, htmlContent, toolsUsed = []) {
-  const wrap = document.createElement('div');
-  wrap.className = `ai-msg ai-msg-${role}`;
-  const bubble = document.createElement('div');
-  bubble.className = 'ai-msg-bubble';
-  bubble.innerHTML = htmlContent;
-  if (toolsUsed.length > 0) {
-    const toolsBadge = document.createElement('div');
-    toolsBadge.className = 'ai-tools-used';
-    toolsBadge.textContent = `🔧 Data: ${toolsUsed.join(', ')}`;
-    bubble.appendChild(toolsBadge);
-  }
-  wrap.appendChild(bubble);
-  aiMessagesEl.appendChild(wrap);
-  aiMessagesEl.scrollTop = aiMessagesEl.scrollHeight;
-  return wrap;
-}
-
-async function checkAiStatus() {
-  try {
-    const res = await fetch('/api/ai/status');
-    const data = await res.json();
-    aiKeyWarning.classList.toggle('hidden', Boolean(data.configured));
-  } catch {
-    // ignore transient network error
-  }
-}
-
-function openAiDrawer() {
-  sideDrawer.classList.remove('hidden');
-  switchDrawerTab('ai');
-
-  drawerBadge.textContent = '✨';
-  drawerBadge.style.background = 'linear-gradient(135deg, #6366f1, #06b6d4)';
-  drawerTitle.textContent = 'AI Dispečer';
-  drawerSubtitle.textContent = 'Gemini 4 Hydrogen • Živá data MHD';
-
-  checkAiStatus();
-  setTimeout(() => aiInput?.focus(), 60);
-}
-
-async function sendAiMessage(text) {
-  const trimmed = String(text || '').trim();
-  if (!trimmed || aiBusy) return;
-
-  aiBusy = true;
-  aiSendBtn.disabled = true;
-  aiInput.value = '';
-
-  appendAiMessage('user', formatAiText(trimmed));
-  const loadingMsg = appendAiMessage('assistant', '<span class="ai-typing">Analyzuji živá data DPMB…</span>');
-
-  try {
-    const res = await fetch('/api/ai/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        message: trimmed,
-        previousInteractionId: aiInteractionId,
-        selectedVehicleId: selectedVehicleId || null
-      })
-    });
-    const data = await res.json();
-    loadingMsg.remove();
-
-    if (!res.ok) {
-      if (data.code === 'NO_API_KEY') {
-        aiKeyWarning.classList.remove('hidden');
-      }
-      appendAiMessage('assistant', `⚠️ ${formatAiText(data.error || 'Chyba při komunikaci s AI.')}`);
-      return;
-    }
-
-    aiInteractionId = data.interactionId || aiInteractionId;
-    appendAiMessage('assistant', formatAiText(data.reply), data.toolsUsed || []);
-  } catch (err) {
-    loadingMsg.remove();
-    appendAiMessage('assistant', `⚠️ Chyba sítě: ${formatAiText(err.message)}`);
-  } finally {
-    aiBusy = false;
-    aiSendBtn.disabled = false;
-    aiInput.focus();
-  }
-}
-
-aiForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  sendAiMessage(aiInput.value);
-});
-
-aiResetBtn.addEventListener('click', () => {
-  aiInteractionId = null;
-  aiMessagesEl.innerHTML = '';
-  appendAiMessage(
-    'assistant',
-    'Nová konverzace zahájena. Zeptej se na aktuální provoz, zpoždění, linky, výluky nebo statistiky zastávek!'
-  );
-});
-
-document.querySelectorAll('.ai-prompt-chip').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    const prompt = btn.getAttribute('data-prompt');
-    if (prompt) sendAiMessage(prompt);
-  });
-});
 togglePlannedBtn.addEventListener('click', () => {
   includePlannedDisruptions = !includePlannedDisruptions;
   updateDisruptionsMapSource();

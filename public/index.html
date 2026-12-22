@@ -144,10 +144,6 @@
           <span>⚠️ Mimořádné události &amp; Výluky</span>
           <span id="disruptions-count-badge" class="disruptions-count-badge">0</span>
         </button>
-        <button id="open-ai-btn" class="ai-cta-btn">
-          <span>✨ AI Dispečer</span>
-          <span class="ai-model-pill">Gemini 4</span>
-        </button>
       </div>
     </div>
   </aside>
@@ -315,12 +311,11 @@
       <button id="close-drawer-btn" class="detail-close-x" title="Zavřít" aria-label="Zavřít">×</button>
     </header>
 
-    <div class="drawer-tabs drawer-tabs-5">
+    <div class="drawer-tabs drawer-tabs-4">
       <button id="tab-timetable" class="drawer-tab active">🕒 Řád</button>
       <button id="tab-disruptions" class="drawer-tab">⚠️ Výluky</button>
       <button id="tab-stop-stats" class="drawer-tab">📊 Zastávky</button>
       <button id="tab-analytics" class="drawer-tab">📈 Grafy</button>
-      <button id="tab-ai" class="drawer-tab">✨ AI</button>
     </div>
 
     <!-- Tab 1: Trip Timetable -->
@@ -385,43 +380,6 @@
       <div id="analytics-content" class="analytics-content">
         <p class="empty-hint">Načítám grafy a analytiku provozu…</p>
       </div>
-    </div>
-
-    <!-- Tab 5: Gemini AI Dispečer -->
-    <div id="drawer-ai-pane" class="drawer-pane ai-pane hidden">
-      <div class="stats-list-header">
-        <span>✨ AI Dispečer • Gemini 4 Hydrogen</span>
-        <button id="ai-reset-btn" class="mini-refresh-btn" title="Začít novou konverzaci">↺ Nový chat</button>
-      </div>
-
-      <div id="ai-key-warning" class="ai-key-warning hidden">
-        <strong>Chybí <code>GEMINI_API_KEY</code></strong> — nastavte proměnnou prostředí <code>GEMINI_API_KEY</code> před spuštěním serveru.
-      </div>
-
-      <div class="ai-prompts-row" aria-label="Rychlé dotazy">
-        <button type="button" class="ai-prompt-chip" data-prompt="Shrň aktuální situaci a provoz MHD v Brně.">🚦 Situace v Brně</button>
-        <button type="button" class="ai-prompt-chip" data-prompt="Které linky a vozy mají právě teď největší zpoždění?">⏱️ Největší zpoždění</button>
-        <button type="button" class="ai-prompt-chip" data-prompt="Jaké jsou aktuální mimořádné události a výluky?">⚠️ Výluky</button>
-        <button type="button" class="ai-prompt-chip" data-prompt="Které zastávky mají dlouhodobě nejhorší zpoždění podle statistik?">📊 Nejhorší zastávky</button>
-      </div>
-
-      <div id="ai-messages" class="ai-messages">
-        <div class="ai-msg ai-msg-assistant">
-          <div class="ai-msg-bubble">
-            Ahoj! Jsem <strong>AI Dispečer BetterDPMB</strong>. Mám živý přístup k poloze všech vozů, zpožděním, výlukám z dpmb.cz i statistikám zastávek. Na co se chceš zeptat?
-          </div>
-        </div>
-      </div>
-
-      <form id="ai-form" class="ai-form">
-        <input
-          id="ai-input"
-          type="text"
-          placeholder="Zeptejte se na linku, vůz, zpoždění nebo výluku..."
-          autocomplete="off"
-        />
-        <button id="ai-send-btn" type="submit" class="ai-send-btn">Odeslat</button>
-      </form>
     </div>
   </aside>
 
